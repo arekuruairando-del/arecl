@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>YouTube PlayView 自作プレイヤー</title>
+<style>
+  :root {
+    --bg:#0f1724;
+    --card:#0b1220;
+    --muted:#9aa4b2;
+    --accent:#ff0000;
+  }
+  body{
+    margin:0;
+    font-family:system-ui, sans-serif;
+    background: linear-gradient(180deg,#071021 0%,#081426 100%);
+    color:#e6eef8;
+  }
+  .container{
+    max-width:800px;
+    margin:40px auto;
+    padding:20px;
+  }
+  .card{
+    background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+    border-radius:12px;
+    padding:20px;
+    box-shadow:0 6px 20px rgba(2,6,23,0.6);
+  }
+  h1{margin:0 0 8px 0;font-size:20px;}
+  input[type=text]{
+    width:100%;
+    padding:10px;
+    border-radius:6px;
+    border:1px solid rgba(255,255,255,0.04);
+    background:rgba(255,255,255,0.03);
+    color:inherit;
+    font-size:14px;
+    margin-bottom:10px;
+  }
+  button{
+    padding:8px 12px;
+    border:none;
+    border-radius:6px;
+    background:var(--accent);
+    color:white;
+    cursor:pointer;
+    font-weight:600;
+    margin-right:5px;
+  }
+  button:disabled{
+    opacity:0.5;
+    cursor:not-allowed;
+  }
+  .player-wrap{
+    margin-top:12px;
+    position:relative;
+    padding-top:56.25%;
+    background:#000;
+    border-radius:8px;
+    overflow:hidden;
+  }
+  #player{
+    position:absolute;
+    top:0; left:0;
+    width:100%;
+    height:100%;
+  }
+  .controls{
+    margin-top:12px;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    flex-wrap:wrap;
+  }
+  input[type=range]{
+    flex:1;
+  }
+  .small{font-size:12px;color:var(--muted);}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="card">
+    <h1>YouTube PlayView 自作プレイヤー</h1>
+    <input type="text" id="urlInput" placeholder="YouTube URLを貼り付け">
+    <div class="controls">
+      <button id="loadBtn">動画読み込み</button>
+      <button id="playBtn" disabled>再生</button>
+      <button id="pauseBtn" disabled>停止</button>
+      <button id="back10Btn" disabled>&lt;&lt; 10秒戻し</button>
+      <button id="forward10Btn" disabled>10秒送り &gt;&gt;</button>
+    </div>
+    <input type="range" id="seekBar" value="0" min="0" max="100" disabled>
+    <div class="small" id="timeDisplay">00:00 / 00:00</div>
+    <div class="player-wrap">
+      <div id="player"></div>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+let player;
+let updateInterval;
+
+function extractId(url) {
+  if(!url) return null;
+  url = url.trim();
+  const idOnly = url.match(/^([a-zA-Z0-9_-]{11,})$/);
+  if(idOnly) return idOnly[1];
+  try {
+    const u = new URL(url);
+    if(u.hostname.includes('youtu.be')) return u.pathname.slice(1);
+    if(u.searchParams && u.searchParams.get('v')) return u.searchParams.get('v');
+    return null;
+  } catch(e){ return null; }
+}
+
+function formatTime(sec){
+  const m = Math.floor(sec/60).toString().padStart(2,'0');
+  const s = Math.floor(sec%60).toString().padStart(2,'0');
+  return `${m}:${s}`;
+}
+
+function updateSeek(){
+  if(player && player.getDuration){
+    const dur = player.getDuration();
+    const cur = player.getCurrentTime();
+    document.getElementById('seekBar').value = (cur/dur)*100;
+    document.getElementById('timeDisplay').textContent = `${formatTime(cur)} / ${formatTime(dur)}`;
+  }
+}
+
+function onYouTubeIframeAPIReady(){}
+
+document.getElementById('loadBtn').addEventListener('click', ()=>{
+  const url = document.getElementById('urlInput').value;
+  const id = extractId(url);
+  if(!id){ alert('正しいYouTube URLを入力してください'); return; }
+  if(player) player.destroy();
+  player = new YT.Player('player',{
+    height:'100%',
+    width:'100%',
+    videoId: id,
+    playerVars: {controls:0, modestbranding:1},
+    events:{
+      'onReady': ()=>{
+        document.getElementById('playBtn').disabled=false;
+        document.getElementById('pauseBtn').disabled=false;
+        document.getElementById('back10Btn').disabled=false;
+        document.getElementById('forward10Btn').disabled=false;
+        document.getElementById('seekBar').disabled=false;
+        updateInterval = setInterval(updateSeek, 500);
+      }
+    }
+  });
+});
+
+document.getElementById('playBtn').addEventListener('click', ()=>{ if(player) player.playVideo(); });
+document.getElementById('pauseBtn').addEventListener('click', ()=>{ if(player) player.pauseVideo(); });
+document.getElementById('back10Btn').addEventListener('click', ()=>{ if(player) player.seekTo(player.getCurrentTime()-10,true); });
+document.getElementById('forward10Btn').addEventListener('click', ()=>{ if(player) player.seekTo(player.getCurrentTime()+10,true); });
+document.getElementById('seekBar').addEventListener('input', (e)=>{
+  if(player){
+    const dur = player.getDuration();
+    player.seekTo(dur* (e.target.value/100), true);
+  }
+});
+</script>
+</body>
+</html>
